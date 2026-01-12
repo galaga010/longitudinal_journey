@@ -1,0 +1,619 @@
+openapi: 3.0.3
+info:
+  title: Lung Cancer EHR Platform API
+  description: |
+    Clinical data intelligence platform for lung cancer research.
+    This API provides endpoints for patient data management, search capabilities,
+    and AI-powered clinical insights.
+  version: 1.0.0
+  contact:
+    name: EHR Platform Team
+    email: support@lungcancerehr.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: https://api.lungcancerehr.com
+    description: Production server
+
+tags:
+  - name: Authentication
+    description: JWT authentication endpoints
+  - name: Search
+    description: Patient search and AI chat endpoints
+  - name: Patients
+    description: Patient management endpoints
+  - name: Conditions
+    description: Medical conditions and diagnoses
+  - name: Observations
+    description: Clinical observations and test results
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /api/token/ endpoint
+
+  schemas:
+    # Authentication Schemas
+    TokenRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        password:
+          type: string
+          format: password
+          example: securepassword123
+
+    TokenResponse:
+      type: object
+      properties:
+        access:
+          type: string
+          description: JWT access token
+          example: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...
+        refresh:
+          type: string
+          description: JWT refresh token
+          example: eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...
+
+    # Search Schemas
+    PatientSearchRequest:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          description: Search query string
+          example: "John Smith"
+        filters:
+          type: object
+          properties:
+            smoking_status:
+              type: string
+              enum: [current, former, never, unknown]
+              description: Filter by smoking status
+            has_lung_cancer:
+              type: boolean
+              description: Filter patients with lung cancer diagnosis
+            ldct_eligible:
+              type: boolean
+              description: Filter LDCT-eligible patients
+            min_age:
+              type: integer
+              description: Minimum age filter
+            max_age:
+              type: integer
+              description: Maximum age filter
+            cancer_stage:
+              type: string
+              description: Filter by cancer stage
+
+    PatientSearchResult:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Patient UUID
+        full_name:
+          type: string
+          description: Patient's full name
+        age:
+          type: integer
+          description: Patient's age in years
+        smoking_status:
+          type: string
+          enum: [current, former, never, unknown]
+        pack_years:
+          type: number
+          description: Pack-years of smoking history
+        ldct_eligible:
+          type: boolean
+          description: Whether patient is eligible for LDCT screening
+        has_lung_cancer:
+          type: boolean
+          description: Whether patient has lung cancer diagnosis
+        cancer_stage:
+          type: string
+          description: TNM cancer stage if applicable
+
+    PatientSearchResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PatientSearchResult'
+        count:
+          type: integer
+          description: Total number of results
+        next:
+          type: string
+          description: URL for next page of results
+        previous:
+          type: string
+          description: URL for previous page of results
+
+    ChatRequest:
+      type: object
+      required:
+        - prompt
+      properties:
+        prompt:
+          type: string
+          description: Natural language query about patient data
+          example: "Find all patients with stage IIIA lung cancer who are current smokers"
+        context:
+          type: object
+          description: Optional context for the query
+          properties:
+            patient_id:
+              type: string
+              format: uuid
+            include_timeline:
+              type: boolean
+            date_range:
+              type: object
+              properties:
+                start:
+                  type: string
+                  format: date
+                end:
+                  type: string
+                  format: date
+
+    ChatResponse:
+      type: object
+      properties:
+        answer:
+          type: string
+          description: AI-generated response to the query
+        data:
+          type: object
+          description: Structured data supporting the answer
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: Confidence score of the response
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [patient, condition, observation, procedure]
+              id:
+                type: string
+              description:
+                type: string
+
+    # Patient Schemas
+    Patient:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        identifier_mrn:
+          type: string
+          description: Medical Record Number
+        name_given:
+          type: string
+        name_family:
+          type: string
+        gender:
+          type: string
+          enum: [male, female, other, unknown]
+        birth_date:
+          type: string
+          format: date
+        address_city:
+          type: string
+        address_state:
+          type: string
+        address_postal_code:
+          type: string
+        smoking_status:
+          type: string
+          enum: [current, former, never, unknown]
+        pack_years:
+          type: number
+        quit_date:
+          type: string
+          format: date
+        ldct_eligible:
+          type: boolean
+        has_lung_cancer:
+          type: boolean
+        cancer_stage:
+          type: string
+        cancer_histology:
+          type: string
+        cancer_diagnosis_date:
+          type: string
+          format: date
+        copd_diagnosis:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    # Error Schemas
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+        details:
+          type: object
+          description: Additional error details
+        code:
+          type: string
+          description: Error code
+
+paths:
+  # Authentication Endpoints (Required by Rubric)
+  /api/token/:
+    post:
+      tags:
+        - Authentication
+      summary: Obtain JWT token pair
+      description: Authenticate user and receive access and refresh tokens
+      operationId: obtainToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/token/refresh/:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh JWT token
+      description: Get a new access token using refresh token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refresh
+              properties:
+                refresh:
+                  type: string
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access:
+                    type: string
+
+  # Search Endpoints (Required by Rubric)
+  /api/v1/search/patients-simple/:
+    post:
+      tags:
+        - Search
+      summary: Simple patient search
+      description: Search for patients with basic filtering options
+      operationId: searchPatientsSimple
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatientSearchRequest'
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PatientSearchResponse'
+        '400':
+          description: Invalid search parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+
+  /api/v1/search/chat/:
+    post:
+      tags:
+        - Search
+      summary: AI-powered chat interface
+      description: Natural language query interface for patient data
+      operationId: chatSearch
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+      responses:
+        '200':
+          description: AI response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Unauthorized
+
+  # Patient Management Endpoints
+  /api/v1/patients/:
+    get:
+      tags:
+        - Patients
+      summary: List all patients
+      description: Retrieve paginated list of patients
+      operationId: listPatients
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: smoking_status
+          in: query
+          schema:
+            type: string
+            enum: [current, former, never, unknown]
+        - name: has_lung_cancer
+          in: query
+          schema:
+            type: boolean
+        - name: ldct_eligible
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: List of patients
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  next:
+                    type: string
+                  previous:
+                    type: string
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Patient'
+
+    post:
+      tags:
+        - Patients
+      summary: Create new patient
+      description: Add a new patient to the system
+      operationId: createPatient
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Patient'
+      responses:
+        '201':
+          description: Patient created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+
+  /api/v1/patients/{id}/:
+    get:
+      tags:
+        - Patients
+      summary: Get patient by ID
+      description: Retrieve detailed patient information
+      operationId: getPatient
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Patient details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+        '404':
+          description: Patient not found
+
+    put:
+      tags:
+        - Patients
+      summary: Update patient
+      description: Update patient information
+      operationId: updatePatient
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Patient'
+      responses:
+        '200':
+          description: Patient updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Patient'
+
+    delete:
+      tags:
+        - Patients
+      summary: Delete patient
+      description: Remove patient from system
+      operationId: deletePatient
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Patient deleted successfully
+
+  /api/v1/patients/{id}/timeline/:
+    get:
+      tags:
+        - Patients
+      summary: Get patient timeline
+      description: Retrieve chronological timeline of patient events
+      operationId: getPatientTimeline
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Patient timeline
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  patient_id:
+                    type: string
+                  timeline:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        date:
+                          type: string
+                          format: date
+                        type:
+                          type: string
+                        event:
+                          type: string
+                        details:
+                          type: object
+
+  # Health Check
+  /api/health/:
+    get:
+      tags:
+        - System
+      summary: Health check
+      description: Check if the API is running
+      operationId: healthCheck
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  version:
+                    type: string
+                    example: 1.0.0
+                  timestamp:
+                    type: string
+                    format: date-time

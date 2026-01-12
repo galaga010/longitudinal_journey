@@ -1,0 +1,39 @@
+# Core Django & Database
+Django==5.0.1
+psycopg2-binary==2.9.9
+django-environ==0.11.2
+
+# Django Extensions
+djangorestframework==3.14.0
+djangorestframework-simplejwt==5.3.1
+django-cors-headers==4.3.1
+django-filter==23.5
+django-extensions==3.2.3
+
+# PostgreSQL Vector Extension
+pgvector==0.2.4
+
+# FastAPI (for async API layer)
+fastapi==0.109.0
+uvicorn[standard]==0.27.0
+pydantic>=2.5.3
+pydantic-settings>=2.6.1
+
+# MCP Server
+fastmcp==0.2.0
+
+# Data Processing
+pandas==2.1.4
+numpy==1.26.3
+
+# FHIR Parsing
+fhir.resources==7.1.0
+
+# Utilities
+python-dotenv==1.0.0
+requests==2.31.0
+python-dateutil==2.8.2
+
+# Testing (minimal)
+pytest==7.4.4
+pytest-django==4.7.0

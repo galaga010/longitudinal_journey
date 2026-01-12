@@ -1,0 +1,57 @@
+# Backend Dockerfile for Lung Cancer EHR Platform - Simple Version
+FROM python:3.10-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    postgresql-client \
+    libpq-dev \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Copy requirements first for better caching
+COPY requirements-flexible.txt requirements.txt ./
+
+# Install Python dependencies - include ALL required packages
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir \
+        Django>=4.2 \
+        djangorestframework>=3.14 \
+        django-cors-headers>=4.0 \
+        django-environ>=0.11 \
+        psycopg2-binary>=2.9 \
+        python-dotenv>=1.0 \
+        gunicorn>=20.1 \
+        djangorestframework-simplejwt>=5.2 \
+        drf-yasg>=1.21 \
+        celery>=5.3 \
+        redis>=5.0 \
+        Pillow>=10.0 \
+        numpy>=1.24 \
+        pandas>=2.0 \
+        requests>=2.31 \
+        python-dateutil>=2.8 \
+        pytz>=2023.3 && \
+    pip install --no-cache-dir pgvector>=0.2 || echo "pgvector install failed, continuing..." && \
+    pip install --no-cache-dir fastmcp>=0.2 pydantic>=2.0 pydantic-settings>=2.0 || echo "MCP packages install failed, continuing..."
+
+# Copy application code
+COPY . .
+
+# Create necessary directories
+RUN mkdir -p /app/logs /app/data /app/staticfiles /app/media
+
+# Environment variables
+ENV DJANGO_SETTINGS_MODULE=config.settings.development
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH=/app
+
+# Expose port
+EXPOSE 8000
+
+# Run Django development server by default
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]

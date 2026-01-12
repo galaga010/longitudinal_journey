@@ -1,0 +1,65 @@
+"""
+Patient admin configuration.
+"""
+
+from django.contrib import admin
+from .models import Patient, PatientEmbedding
+
+
+@admin.register(Patient)
+class PatientAdmin(admin.ModelAdmin):
+    list_display = [
+        'full_name', 'birth_date', 'gender', 'smoking_status', 
+        'pack_years', 'address_state', 'source_dataset', 'created_at'
+    ]
+    list_filter = ['gender', 'smoking_status', 'deceased_boolean', 'source_dataset', 'address_state']
+    search_fields = ['name_given', 'name_family', 'identifier_mrn', 'fhir_id']
+    readonly_fields = ['id', 'created_at', 'updated_at']
+    date_hierarchy = 'created_at'
+    
+    fieldsets = (
+        ('Identifiers', {
+            'fields': ('id', 'fhir_id', 'identifier_mrn')
+        }),
+        ('Demographics', {
+            'fields': ('name_given', 'name_family', 'birth_date', 'gender', 'marital_status')
+        }),
+        ('Address', {
+            'fields': ('address_city', 'address_state', 'address_postal_code')
+        }),
+        ('Smoking History', {
+            'fields': ('smoking_status', 'pack_years', 'smoking_start_date', 'smoking_quit_date')
+        }),
+        ('Status', {
+            'fields': ('deceased_boolean', 'deceased_datetime')
+        }),
+        ('Metadata', {
+            'fields': ('source_dataset', 'created_at', 'updated_at')
+        }),
+    )
+
+
+@admin.register(PatientEmbedding)
+class PatientEmbeddingAdmin(admin.ModelAdmin):
+    list_display = ['patient', 'embedding_type', 'created_at']
+    list_filter = ['embedding_type']
+    search_fields = ['patient__name_given', 'patient__name_family']
+    readonly_fields = ['id', 'created_at']
+
+
+@admin.register(Observation)
+class ObservationAdmin(admin.ModelAdmin):
+    list_display = ['code_display', 'patient', 'value_quantity', 'value_unit', 'is_ldct_result', 'lung_rads_category', 'effective_datetime']
+    list_filter = ['status', 'is_ldct_result', 'lung_rads_category']
+    search_fields = ['code_display', 'code_value', 'patient__name_given', 'patient__name_family']
+    readonly_fields = ['id', 'created_at']
+    date_hierarchy = 'effective_datetime'
+
+
+@admin.register(Procedure)
+class ProcedureAdmin(admin.ModelAdmin):
+    list_display = ['code_display', 'patient', 'status', 'is_lung_procedure', 'procedure_type', 'performed_datetime']
+    list_filter = ['status', 'is_lung_procedure', 'procedure_type']
+    search_fields = ['code_display', 'code_value', 'patient__name_given', 'patient__name_family']
+    readonly_fields = ['id', 'created_at']
+    date_hierarchy = 'performed_datetime'
